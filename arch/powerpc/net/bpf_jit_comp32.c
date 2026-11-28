@@ -293,6 +293,28 @@ static int bpf_jit_emit_tail_call(u32 *image, struct codegen_context *ctx, u32 o
 	return 0;
 }
 
+int bpf_jit_mark_jump_targets(struct bpf_prog *fp, unsigned long *targets)
+{
+	const struct bpf_insn *insn = fp->insnsi;
+	int i;
+
+	for (i = 0; i < fp->len; i++) {
+		u8 code = insn[i].code;
+		s64 target;
+
+		if ((BPF_CLASS(code) != BPF_JMP && BPF_CLASS(code) != BPF_JMP32) ||
+		    BPF_OP(code) == BPF_CALL || BPF_OP(code) == BPF_EXIT ||
+		    code == (BPF_JMP | BPF_TAIL_CALL))
+			continue;
+		target = (s64)i + 1 + (code == (BPF_JMP32 | BPF_JA) ?
+					insn[i].imm : insn[i].off);
+		if (target < 0 || target >= fp->len)
+			return -EINVAL;
+		__set_bit(target, targets);
+	}
+	return 0;
+}
+
 /* Assemble the body code between the prologue & epilogue */
 int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, u32 *fimage, struct codegen_context *ctx,
 		       u32 *addrs, int pass, bool extra_pass)
@@ -329,7 +351,7 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, u32 *fimage, struct code
 		    (BPF_CLASS(prevcode) == BPF_ALU64 || BPF_CLASS(prevcode) == BPF_ALU) &&
 		    BPF_OP(prevcode) == BPF_MOV && BPF_SRC(prevcode) == BPF_X &&
 		    insn[i - 1].dst_reg == insn[i].dst_reg && insn[i - 1].imm != 1 &&
-		    insn[i - 1].off == 0) {
+		    insn[i - 1].off == 0 && !test_bit(i, ctx->jump_targets)) {
 			src2_reg = bpf_to_ppc(insn[i - 1].src_reg);
 			src2_reg_h = src2_reg - 1;
 			if (BPF_SRC(code) == BPF_X && insn[i].src_reg == insn[i - 1].dst_reg) {

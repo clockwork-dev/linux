@@ -52,6 +52,9 @@ struct powerpc_jit_data {
 	u8 *fimage;
 	u32 proglen;
 	struct codegen_context ctx;
+#ifdef CONFIG_PPC32
+	unsigned long *jump_targets;
+#endif
 };
 
 bool bpf_jit_needs_zext(void)
@@ -129,7 +132,20 @@ struct bpf_prog *bpf_int_jit_compile(struct bpf_prog *fp)
 		goto out_addrs;
 	}
 
+#ifdef CONFIG_PPC32
+	jit_data->jump_targets = kvcalloc(BITS_TO_LONGS(flen),
+					  sizeof(*jit_data->jump_targets), GFP_KERNEL);
+	if (!jit_data->jump_targets ||
+	    bpf_jit_mark_jump_targets(fp, jit_data->jump_targets)) {
+		fp = org_fp;
+		goto out_addrs;
+	}
+#endif
+
 	memset(&cgctx, 0, sizeof(struct codegen_context));
+#ifdef CONFIG_PPC32
+	cgctx.jump_targets = jit_data->jump_targets;
+#endif
 	bpf_jit_init_reg_mapping(&cgctx);
 
 	/* Make sure that the stack is quadword aligned. */
@@ -233,6 +249,9 @@ skip_init_ctx:
 		bpf_prog_fill_jited_linfo(fp, addrs);
 out_addrs:
 		kfree(addrs);
+#ifdef CONFIG_PPC32
+		kvfree(jit_data->jump_targets);
+#endif
 		kfree(jit_data);
 		fp->aux->jit_data = NULL;
 	} else {
@@ -351,6 +370,9 @@ void bpf_jit_free(struct bpf_prog *fp)
 		if (jit_data) {
 			bpf_jit_binary_pack_finalize(jit_data->fhdr, jit_data->hdr);
 			kvfree(jit_data->addrs);
+#ifdef CONFIG_PPC32
+			kvfree(jit_data->jump_targets);
+#endif
 			kfree(jit_data);
 		}
 		hdr = bpf_jit_binary_pack_hdr(fp);

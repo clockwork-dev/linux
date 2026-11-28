@@ -135,6 +135,9 @@ struct codegen_context {
 	unsigned int exentry_idx;
 	unsigned int alt_exit_addr;
 	bool is_subprog;
+#ifdef CONFIG_PPC32
+	unsigned long *jump_targets;
+#endif
 };
 
 #define bpf_to_ppc(r)	(ctx->b2p[r])
@@ -161,6 +164,9 @@ static inline void bpf_clear_seen_register(struct codegen_context *ctx, int i)
 }
 
 void bpf_jit_init_reg_mapping(struct codegen_context *ctx);
+#ifdef CONFIG_PPC32
+int bpf_jit_mark_jump_targets(struct bpf_prog *fp, unsigned long *targets);
+#endif
 int bpf_jit_emit_func_call_rel(u32 *image, u32 *fimage, struct codegen_context *ctx, u64 func);
 int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, u32 *fimage, struct codegen_context *ctx,
 		       u32 *addrs, int pass, bool extra_pass);
