@@ -4893,6 +4893,87 @@ static struct bpf_test tests[] = {
 		{ },
 		{ { 0, 1 } }
 	},
+	{
+		"MOV folding: forward jump to ALU",
+		.u.insns_int = {
+			BPF_MOV64_IMM(R0, 7),
+			BPF_MOV64_IMM(R1, 3),
+			BPF_JMP_IMM(BPF_JA, 0, 0, 1),
+			BPF_MOV64_REG(R0, R1),
+			BPF_ALU64_IMM(BPF_ADD, R0, 1),
+			BPF_EXIT_INSN(),
+		},
+		INTERNAL,
+		{ },
+		{ { 0, 8 } }
+	},
+	{
+		"MOV folding: long jump to ALU",
+		.u.insns_int = {
+			BPF_MOV64_IMM(R0, 7),
+			BPF_MOV64_IMM(R1, 3),
+			BPF_RAW_INSN(BPF_JMP32 | BPF_JA, 0, 0, 0, 1),
+			BPF_MOV64_REG(R0, R1),
+			BPF_ALU64_IMM(BPF_ADD, R0, 1),
+			BPF_EXIT_INSN(),
+		},
+		INTERNAL,
+		{ },
+		{ { 0, 8 } }
+	},
+	{
+		"MOV folding: backward jump to ALU",
+		.u.insns_int = {
+			BPF_MOV64_IMM(R0, 0),
+			BPF_MOV64_IMM(R1, 10),
+			BPF_JMP_IMM(BPF_JA, 0, 0, 1),
+			BPF_MOV64_REG(R0, R1),
+			BPF_ALU64_IMM(BPF_ADD, R0, 1),
+			BPF_JMP_IMM(BPF_JLT, R0, 2, -2),
+			BPF_EXIT_INSN(),
+		},
+		INTERNAL,
+		{ },
+		{ { 0, 2 } }
+	},
+	{
+		"MOV folding: in-place ALU",
+		.u.insns_int = {
+			BPF_MOV64_IMM(R0, 7),
+			BPF_MOV64_IMM(R1, 3),
+			BPF_MOV64_REG(R0, R1),
+			BPF_ALU64_REG(BPF_ADD, R0, R0),
+			BPF_EXIT_INSN(),
+		},
+		INTERNAL,
+		{ },
+		{ { 0, 6 } }
+	},
+	{
+		"MOV folding: sign extension",
+		.u.insns_int = {
+			BPF_MOV64_IMM(R1, 0xff),
+			BPF_MOVSX64_REG(R0, R1, 8),
+			BPF_ALU64_IMM(BPF_ADD, R0, 2),
+			BPF_EXIT_INSN(),
+		},
+		INTERNAL,
+		{ },
+		{ { 0, 1 } }
+	},
+	{
+		"MOV folding: zero OR",
+		.u.insns_int = {
+			BPF_MOV64_IMM(R0, 7),
+			BPF_MOV64_IMM(R1, 3),
+			BPF_MOV64_REG(R0, R1),
+			BPF_ALU64_IMM(BPF_OR, R0, 0),
+			BPF_EXIT_INSN(),
+		},
+		INTERNAL,
+		{ },
+		{ { 0, 3 } }
+	},
 	/* BPF_ALU | BPF_MOV | BPF_X */
 	{
 		"ALU_MOV_X: dst = 2",
